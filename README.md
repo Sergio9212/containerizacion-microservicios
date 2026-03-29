@@ -1,116 +1,88 @@
-# Examen 1 - Microservicios Integrados
+# Microservicios integrados — Contenerización (Examen 2)
 
-APIs para el Examen 1: ExpressJS+MongoDB (Festivos) y Springboot+Postgres (Calendario Laboral).
+## Descripción
 
-## Requisitos previos
+El presente repositorio corresponde a la **evaluación de contenerización (Examen 2)**, la cual se construye sobre la solución del **Examen 1**: dos APIs REST integradas — **Festivos** (Express.js y MongoDB) y **Calendario laboral** (Spring Boot y PostgreSQL) — expuestas en los puertos **3000** y **8080**, respectivamente.
 
-- **Node.js** 18+
-- **MongoDB** en ejecución
-- **PostgreSQL** en ejecución
-- **Java 17** y **Gradle**
+Los entregables indicados en el enunciado del Examen 1 (`BDFestivos.mjs` y `DDL - Calendario Laboral.sql`) se conservan en la raíz del proyecto. Para el despliegue mediante contenedores, la carga inicial de datos y el esquema relacional se replican mediante los scripts ubicados en el directorio `docker/`.
 
 ---
 
-## 1. Poblar bases de datos
+## Requisitos
 
-### MongoDB (Festivos)
-
-Ejecutar el script **BDFestivos.mjs** sin modificar:
-
-```bash
-mongosh BDFestivos.mjs
-```
-
-(Ejecutar desde la carpeta raíz del proyecto)
-
-### PostgreSQL (Calendario Laboral)
-
-Ejecutar en orden el archivo **DDL - Calendario Laboral.sql** sin modificar:
-
-1. Ejecutar `DROP DATABASE` y `CREATE DATABASE`
-2. Cambiar la conexión a la base `CalendarioLaboral` (PostgreSQL la crea como `calendariolaboral` en minúsculas)
-3. Ejecutar el resto (tablas Tipo y Calendario)
-
-Los tipos ("Día laboral", "Fin de Semana", "Día festivo") se crean automáticamente al poblar el calendario desde la API.
-
-> **Nota:** Si usa otra contraseña de PostgreSQL, editar `api-calendario/src/main/resources/application.properties`
+- **Examen 2 (recomendado):** Docker Desktop instalado y en ejecución.
+- **Examen 1 (ejecución local):** Node.js 18 o superior, MongoDB, PostgreSQL, Java 17 y Gradle (incluido mediante *wrapper* en el proyecto).
 
 ---
 
-## 2. API Festivos (Express + MongoDB)
+## Despliegue con Docker
 
-### Iniciar
+Desde el directorio raíz del repositorio, ejecute:
 
 ```bash
-cd api-festivos
-npm install
-npm start
+docker compose build
+docker compose up -d
 ```
 
-Escucha en `http://localhost:3000`.
+La primera ejecución puede requerir un intervalo breve mientras los servicios de bases de datos completan la inicialización.
 
-### Endpoints
+**Servicios definidos:**
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/festivos/verificar/:anio/:mes/:dia` | Indica si una fecha es festiva |
-| GET | `/api/festivos/listar/:anio` | Lista todos los festivos de un año |
+| Servicio | Función |
+|----------|---------|
+| `mongo` | Base de datos MongoDB con datos iniciales (`docker/mongo-init`) |
+| `postgres` | Base de datos PostgreSQL con tablas (`docker/postgres`) |
+| `api-festivos` | API de festivos |
+| `api-calendario` | API de calendario (cliente HTTP de la API Festivos) |
 
-### Ejemplos
+**Comandos de referencia (documentación de evidencias):**
 
-- Verificar 12 de junio 2023: `GET /api/festivos/verificar/2023/6/12`
-- Verificar 28 de febrero 2023: `GET /api/festivos/verificar/2023/2/28`
-- Fecha inválida (35 feb): `GET /api/festivos/verificar/2023/2/35` → 400
-- Listar festivos 2024: `GET /api/festivos/listar/2024`
+| Acción | Comando |
+|--------|---------|
+| Construir imágenes | `docker compose build` |
+| Iniciar contenedores en segundo plano | `docker compose up -d` |
+| Listar contenedores | `docker compose ps` o `docker ps` |
+| Consultar registros | `docker compose logs -f` |
+| Detener servicios | `docker compose down` |
+| Detener y eliminar volúmenes | `docker compose down -v` |
+
+Tras modificar el código fuente, deberá reconstruir las imágenes y volver a iniciar los contenedores.
 
 ---
 
-## 3. API Calendario (Spring Boot + PostgreSQL)
+## Verificación del funcionamiento
 
-### Configuración
+Ejemplos de prueba mediante navegador (método GET):
 
-Revisar `api-calendario/src/main/resources/application.properties`:
+- `http://localhost:3000/api/festivos/listar/2024`
+- `http://localhost:8080/api/calendario/festivos/2024`
 
-- `spring.datasource.url`: JDBC Postgres
-- `spring.datasource.username` / `spring.datasource.password`
-- `api.festivos.url`: URL de la API Festivos (por defecto `http://localhost:3000`)
-
-### Iniciar
-
-```bash
-cd api-calendario
-./gradlew bootRun
-```
-
-En Windows:
-
-```bash
-gradlew.bat bootRun
-```
-
-Escucha en `http://localhost:8080`.
-
-### Endpoints
-
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/calendario/festivos/{anio}` | Festivos del año (proxy a API Festivos) |
-| POST | `/api/calendario/poblar/{anio}` | Pobla el calendario y retorna `{ "completado": true/false }` |
-| GET | `/api/calendario/{anio}` | Calendario completo del año clasificado |
-
-### Ejemplos
-
-1. Poblar calendario 2024: `POST /api/calendario/poblar/2024`
-2. Ver calendario 2024: `GET /api/calendario/2024`
-3. Festivos 2024: `GET /api/calendario/festivos/2024`
+La operación **POST** sobre `/api/calendario/poblar/{año}` debe realizarse con una herramienta externa (por ejemplo, Postman, Insomnia o la línea de comandos), dado que el navegador no envía solicitudes POST de forma directa desde la barra de direcciones.
 
 ---
 
-## Orden de ejecución
+## Ejecución local sin Docker (Examen 1)
 
-1. Levantar MongoDB y PostgreSQL
-2. Ejecutar `BDFestivos.mjs` en MongoDB
-3. Ejecutar `DDL - Calendario Laboral.sql` en PostgreSQL
-4. Iniciar API Festivos (`npm start` en api-festivos)
-5. Iniciar API Calendario (`gradlew bootRun` en api-calendario)
-6. Poblar el calendario: `POST /api/calendario/poblar/2024`
+1. Poblar MongoDB: `mongosh BDFestivos.mjs` (ejecutar desde la raíz del repositorio).
+2. Ejecutar el script **DDL - Calendario Laboral.sql** en el gestor de PostgreSQL (creación de base de datos y tablas). Ajustar usuario y contraseña en `api-calendario/src/main/resources/application.properties` si difieren de los valores por defecto.
+3. API Festivos: `cd api-festivos`, luego `npm install` y `npm start`.
+4. API Calendario: `cd api-calendario`, luego `gradlew.bat bootRun` (Windows) o `./gradlew bootRun` (Linux / macOS).
+
+**Endpoints principales:**
+
+- **Festivos:** `GET /api/festivos/verificar/:anio/:mes/:dia`, `GET /api/festivos/listar/:anio`
+- **Calendario:** `GET /api/calendario/festivos/{anio}`, `POST /api/calendario/poblar/{anio}`, `GET /api/calendario/{anio}`
+
+---
+
+## Estructura del repositorio
+
+- `api-festivos/` — Aplicación Node.js / Express.
+- `api-calendario/` — Aplicación Spring Boot.
+- `docker-compose.yml` — Orquestación de servicios.
+- `docker/mongo-init`, `docker/postgres` — Inicialización de datos en entorno Docker.
+
+---
+
+**Instituto Tecnológico Metropolitano**  
+*Proyecto académico — Arquitectura de microservicios*
